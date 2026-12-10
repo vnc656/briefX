@@ -1,0 +1,22 @@
+const { chromium } = require('playwright');
+const { startServer } = require('./e2e-server');
+(async () => {
+  const server = await startServer(8773);
+  const b = await chromium.launch();
+  const p = await b.newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(String(e)));
+  await p.goto('http://localhost:8773/index.html'); await p.waitForTimeout(1500);
+  await p.locator('#tabs').getByText('Self-tests', { exact: true }).click();
+  await p.click('[data-act="runTests"]');
+  await p.waitForTimeout(4000);
+  const txt = await p.locator('#view').innerText();
+  const m = txt.match(/(\d+)\s*\/\s*(\d+)/);
+  console.log('self-tests shown:', m ? m[0] : '(no score found)');
+  console.log('page errors:', errs.length);
+  const f = await b.newPage(); const fe = [];
+  f.on('pageerror', e => fe.push(String(e)));
+  await f.goto('file://' + __dirname + '/../index.html'); await f.waitForTimeout(1500);
+  await f.locator('#tabs').getByText('Saved', { exact: true }).click();
+  console.log('file open notice present:', (await f.locator('#view').innerText()).includes('works on the hosted site only'), '| page errors:', fe.length);
+  await b.close(); server.close();
+})();
